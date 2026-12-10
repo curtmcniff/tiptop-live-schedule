@@ -1345,6 +1345,24 @@
     return S.spanish === false ? block('en') : block('en') + '\n\n---------------\n\n' + block('es');
   }
 
+  // ---------- Text plant (v20, Curt 2026-12-10: the Power App version's "Text plant" button of 12-02) ----------
+  // One text to every contact of the PO's plant (Phone_Schedule\plant_contacts.csv -> data.tarping.plantContacts):
+  // "Tarping, <plant> kill <day>, N trucks", then the English half of the crew text. Marietta has no contact yet.
+  function plantContacts(po) {
+    var L = (state.data.tarping && state.data.tarping.plantContacts) || [], p = String(po.plant || '').toLowerCase();
+    return L.filter(function (c) { return c && String(c.plant || '').toLowerCase() === p && digits(c.mobile); });
+  }
+  function plantBody(po, list, n) {
+    var en = smsBody(po, list).split('\n\n---------------\n\n')[0];
+    return 'Tarping, ' + (po.plant || '') + ' kill ' + fmtDay(po.kill) + ', ' + n + (n === 1 ? ' truck' : ' trucks') + '\n' + en;
+  }
+  // several numbers: iPhones need sms:/open?addresses= (as the Power App does), elsewhere sms:+1a,+1b?body=
+  function plantHref(nums, body) {
+    var ios = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    var to = nums.map(function (m) { return '+1' + m; }).join(',');
+    return (ios && nums.length > 1 ? 'sms:/open?addresses=' + to + '&body=' : 'sms:' + to + '?body=') + encodeURIComponent(body);
+  }
+
   // ---------- the section inside a PO ----------
   function buildTarping(po) {
     var trucks = tarpTrucks(po);
@@ -1374,12 +1392,39 @@
     head.addEventListener('click', function () { open = !open; tarp.openPo[po.id] = open; paintHead(); });
     sec.appendChild(head);
     sec.appendChild(inner);
-    var cards = [], textHost = el('div', 'ttext');
+    var cards = [], textHost = el('div', 'ttext'), plantHost = el('div', 'ptext');
+
+    // the plant's contacts, one row: "Text plant (3)" sends one message to all of them
+    function paintPlant(list) {
+      plantHost.textContent = '';
+      var pc = plantContacts(po), r = el('div', 'contact'), who = el('div', 'who');
+      who.appendChild(document.createTextNode((po.plant || 'Plant') + ' plant'));
+      if (pc.length) who.appendChild(el('small', null, pc.map(function (c) { return c.name; }).join(', ')));
+      if (tarp.plantSent && tarp.plantSent[po.id]) who.appendChild(el('small', null, 'Text opened ' + tarp.plantSent[po.id].slice(11)));
+      r.appendChild(who);
+      if (!pc.length || !list.length) {
+        var b = el('button', 'btn tarp-text off', !pc.length ? 'No plant phone on file' : 'No setup to text');
+        b.type = 'button'; b.disabled = true;
+        r.appendChild(b);
+      } else {
+        var a = el('a', 'btn text tarp-text', 'Text plant' + (pc.length > 1 ? ' (' + pc.length + ')' : ''));
+        a.href = plantHref(pc.map(function (c) { return digits(c.mobile); }), plantBody(po, list, trucks.length));
+        a.addEventListener('click', function () {
+          // the phone's messages app opens with the text; the time is kept on this row until the app closes
+          tarp.plantSent = tarp.plantSent || {};
+          tarp.plantSent[po.id] = TarpingLog.isoMin(new Date());
+          setTimeout(paintText, 600);
+        });
+        r.appendChild(a);
+      }
+      plantHost.appendChild(r);
+    }
 
     function paintText() {
       paintHead();
       textHost.textContent = '';
       var list = trucks.filter(function (t) { return t.rec && t.layout; }).map(function (t) { return { t: t, d: draftFor(t) }; });
+      paintPlant(list);
       var seen = {}, names = (po.crew || []).filter(function (n) { if (seen[n]) return false; seen[n] = true; return true; });
       var none = function (who) {
         var r = el('div', 'contact');
@@ -1427,6 +1472,8 @@
     cards.forEach(function (c) { inner.appendChild(c); });
     inner.appendChild(el('div', 'sec-title', 'Crew boss'));
     inner.appendChild(textHost);
+    inner.appendChild(el('div', 'sec-title', 'Plant'));
+    inner.appendChild(plantHost);
     paintText();
     return sec;
   }

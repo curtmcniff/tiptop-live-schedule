@@ -354,7 +354,7 @@ a.btn:active { opacity: 0.8; }
   background: var(--btn); color: var(--btn-text); font: inherit; font-weight: 700; font-size: 1.05rem;
 }
 .tconf:disabled { background: var(--grey-bg); color: var(--muted); cursor: default; }
-.ttext .contact { align-items: center; }
+.ttext .contact, .ptext .contact { align-items: center; }
 .btn.tarp-text { min-width: 120px; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .btn.tarp-text.off { background: var(--grey-bg); color: var(--muted); cursor: default; }
 button.btn.tarp-text { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border-radius: 10px; }
