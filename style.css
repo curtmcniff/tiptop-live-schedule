@@ -358,3 +358,6 @@ a.btn:active { opacity: 0.8; }
 .btn.tarp-text { min-width: 120px; border: 0; font: inherit; font-weight: 700; cursor: pointer; }
 .btn.tarp-text.off { background: var(--grey-bg); color: var(--muted); cursor: default; }
 button.btn.tarp-text { display: inline-flex; align-items: center; justify-content: center; min-height: 48px; padding: 0 16px; border-radius: 10px; }
+
+/* training view (v21): one line above the sign-off form list */
+.tnote { margin: 12px 4px 0; color: var(--muted); font-size: 0.9rem; }

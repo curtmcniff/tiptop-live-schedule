@@ -307,8 +307,18 @@
     updateBanners();
 
     $('views').hidden = false;
-    $('v-schedule').setAttribute('aria-selected', String(state.view !== 'directory'));
+    $('v-schedule').setAttribute('aria-selected', String(state.view !== 'directory' && state.view !== 'training'));
     $('v-directory').setAttribute('aria-selected', String(state.view === 'directory'));
+    $('v-training').setAttribute('aria-selected', String(state.view === 'training'));
+    if (state.view === 'training') {
+      $('tabs').hidden = true;
+      $('searchwrap').hidden = true;
+      $('dirwrap').hidden = true;
+      renderTraining(main);
+      addForget(main);
+      syncSticky();
+      return;
+    }
     if (state.view === 'directory') {
       $('tabs').hidden = true;
       $('searchwrap').hidden = true;
@@ -526,6 +536,46 @@
       h.appendChild(el('small', null, g.items.length + (g.items.length === 1 ? ' contact' : ' contacts')));
       sec.appendChild(h);
       g.items.forEach(function (c) { sec.appendChild(dirCard(c)); });
+      main.appendChild(sec);
+    });
+  }
+
+  // ---------- training: the sign-off pages published under training/ (Pages_Publish) ----------
+  // Each opens in its own browser tab (target _blank), so the app stays where it was; a form keeps
+  // its signers on the phone until its PDF is made. Add a page here when one is published.
+  var TRAINING = [
+    { group: 'HPAI', items: [
+      { t: 'HPAI Catching Guidelines', es: 'Pautas de HPAI para la Captura', who: 'Catching crews and crew bosses', href: 'training/hpai-catching-signoff.html' },
+      { t: 'HPAI Hauling Guidelines', es: 'Pautas de HPAI para el Transporte de Aves Vivas', who: 'Live-haul drivers', href: 'training/hpai-hauling-signoff.html' },
+      { t: 'Tip Top Poultry HPAI Guidelines (company policy)', es: 'Pautas de HPAI de Tip Top Poultry', who: 'Catching crews, live-haul drivers and Live Operations staff', href: 'training/hpai-policy-signoff.html' }
+    ] },
+    { group: 'Catcher training', items: [
+      { t: 'Poultry Welfare Policy', es: 'Política de Bienestar Avícola', who: 'Catching crews and crew bosses', href: 'training/welfare-signoff.html' },
+      { t: 'Proper Euthanasia Technique', es: 'Técnica Correcta de Eutanasia', who: 'Catching crews and crew bosses', href: 'training/euthanasia-signoff.html' },
+      { t: 'Stray Birds and Vehicle Safety', es: 'Aves Sueltas y Seguridad con Vehículos', who: 'Catching crews and crew bosses', href: 'training/stray-signoff.html' }
+    ] }
+  ];
+  function renderTraining(main) {
+    main.appendChild(el('div', 'tnote', 'Sign-off forms in English and Spanish. Each opens in its own tab; signatures stay on this phone until the PDF is made.'));
+    TRAINING.forEach(function (g) {
+      var sec = el('section', 'dir-group');
+      var h = el('div', 'dir-co');
+      h.appendChild(el('span', null, g.group));
+      h.appendChild(el('small', null, g.items.length + ' forms'));
+      sec.appendChild(h);
+      g.items.forEach(function (f) {
+        var card = el('div', 'dcard');
+        card.appendChild(el('div', 'nm', f.t));
+        card.appendChild(el('div', 'sub', f.es));
+        card.appendChild(el('div', 'sub', f.who));
+        var b = el('div', 'dbtns');
+        var a = linkBtn('Open form', f.href, 'pos', 'Open the ' + f.t + ' sign-off form');
+        a.target = '_blank';
+        a.rel = 'noopener';
+        b.appendChild(a);
+        card.appendChild(b);
+        sec.appendChild(card);
+      });
       main.appendChild(sec);
     });
   }
@@ -1866,7 +1916,7 @@
     state.query = e.target.value;
     render();
   });
-  ['schedule', 'directory'].forEach(function (v) {
+  ['schedule', 'directory', 'training'].forEach(function (v) {
     $('v-' + v).addEventListener('click', function () {
       if (state.view === v) return;
       state.view = v;
