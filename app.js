@@ -543,20 +543,63 @@
   // ---------- training: the sign-off pages published under training/ (Pages_Publish) ----------
   // Each opens in its own browser tab (target _blank), so the app stays where it was; a form keeps
   // its signers on the phone until its PDF is made. Add a page here when one is published.
+  // v22 (Curt 2026-12-11): under each form, the signed copies filed in OneDrive (data.training.signed, built by
+  // tools\training_signed.js; "k" here = its form key). Only crew, date, trainer and the number of signers are in
+  // the data; "Open copy" opens the PDF in OneDrive, which asks for a Tip Top Microsoft sign-in.
   var TRAINING = [
     { group: 'HPAI', items: [
-      { t: 'HPAI Catching Guidelines', es: 'Pautas de HPAI para la Captura', who: 'Catching crews and crew bosses', href: 'training/hpai-catching-signoff.html' },
-      { t: 'HPAI Hauling Guidelines', es: 'Pautas de HPAI para el Transporte de Aves Vivas', who: 'Live-haul drivers', href: 'training/hpai-hauling-signoff.html' },
-      { t: 'Tip Top Poultry HPAI Guidelines (company policy)', es: 'Pautas de HPAI de Tip Top Poultry', who: 'Catching crews, live-haul drivers and Live Operations staff', href: 'training/hpai-policy-signoff.html' }
+      { k: 'hpai-catching', t: 'HPAI Catching Guidelines', es: 'Pautas de HPAI para la Captura', who: 'Catching crews and crew bosses', href: 'training/hpai-catching-signoff.html' },
+      { k: 'hpai-hauling', t: 'HPAI Hauling Guidelines', es: 'Pautas de HPAI para el Transporte de Aves Vivas', who: 'Live-haul drivers', href: 'training/hpai-hauling-signoff.html' },
+      { k: 'hpai-policy', t: 'Tip Top Poultry HPAI Guidelines (company policy)', es: 'Pautas de HPAI de Tip Top Poultry', who: 'Catching crews, live-haul drivers and Live Operations staff', href: 'training/hpai-policy-signoff.html' }
     ] },
     { group: 'Catcher training', items: [
-      { t: 'Poultry Welfare Policy', es: 'Política de Bienestar Avícola', who: 'Catching crews and crew bosses', href: 'training/welfare-signoff.html' },
-      { t: 'Proper Euthanasia Technique', es: 'Técnica Correcta de Eutanasia', who: 'Catching crews and crew bosses', href: 'training/euthanasia-signoff.html' },
-      { t: 'Stray Birds and Vehicle Safety', es: 'Aves Sueltas y Seguridad con Vehículos', who: 'Catching crews and crew bosses', href: 'training/stray-signoff.html' }
+      { k: 'welfare', t: 'Poultry Welfare Policy', es: 'Política de Bienestar Avícola', who: 'Catching crews and crew bosses', href: 'training/welfare-signoff.html' },
+      { k: 'euthanasia', t: 'Proper Euthanasia Technique', es: 'Técnica Correcta de Eutanasia', who: 'Catching crews and crew bosses', href: 'training/euthanasia-signoff.html' },
+      { k: 'stray', t: 'Stray Birds and Vehicle Safety', es: 'Aves Sueltas y Seguridad con Vehículos', who: 'Catching crews and crew bosses', href: 'training/stray-signoff.html' }
     ] }
   ];
+  function usDate(s) {
+    var m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(s || '');
+    return m ? (+m[2]) + '/' + (+m[3]) + '/' + m[1] : 'no date';
+  }
+  function mb(bytes) {
+    return bytes >= 1048576 ? (bytes / 1048576).toFixed(bytes >= 10485760 ? 0 : 1) + ' MB' : Math.max(1, Math.round(bytes / 1024)) + ' KB';
+  }
+  // the signed copies of one form, newest first (the build sorts them)
+  function signedRows(k, card) {
+    var tr = state.data && state.data.training;
+    if (!tr || !tr.signed) return;
+    var list = tr.signed.filter(function (s) { return s && s.form === k; });
+    var box = el('div', 'signed');
+    box.appendChild(el('div', 'shead', list.length ? 'Signed copies on file (' + list.length + ')' : 'No signed copy on file'));
+    list.forEach(function (s) {
+      var row = el('div', 'srow'), who = el('div', 'who');
+      who.appendChild(el('div', 'screw', s.crew || 'Crew not named'));
+      var bits = [usDate(s.date)];
+      if (s.kind === 'app') {
+        if (s.signers) bits.push(s.signers + (s.signers === 1 ? ' signer' : ' signers'));
+        if (s.trainer) bits.push('trainer ' + s.trainer);
+      } else {
+        bits.push('scanned paper copy' + (s.pages ? ', ' + s.pages + ' pages' : ''));
+      }
+      who.appendChild(el('small', null, bits.join(' · ')));
+      row.appendChild(who);
+      if (s.url) {
+        var a = linkBtn('Open copy' + (s.bytes >= 2097152 ? ' (' + mb(s.bytes) + ')' : ''), s.url, 'pos scopy', 'Open the signed copy from ' + (s.crew || 'this crew') + ', ' + usDate(s.date));
+        a.target = '_blank';
+        a.rel = 'noopener';
+        row.appendChild(a);
+      }
+      box.appendChild(row);
+    });
+    card.appendChild(box);
+  }
   function renderTraining(main) {
     main.appendChild(el('div', 'tnote', 'Sign-off forms in English and Spanish. Each opens in its own tab; signatures stay on this phone until the PDF is made.'));
+    var tr = state.data && state.data.training;
+    main.appendChild(el('div', 'tnote', tr && tr.signed
+      ? 'Signed copies are listed under each form. "Open copy" opens the PDF in OneDrive and needs a Tip Top Microsoft sign-in and a signal.'
+      : 'The list of signed copies comes with the next schedule update.'));
     TRAINING.forEach(function (g) {
       var sec = el('section', 'dir-group');
       var h = el('div', 'dir-co');
@@ -574,6 +617,7 @@
         a.rel = 'noopener';
         b.appendChild(a);
         card.appendChild(b);
+        signedRows(f.k, card);
         sec.appendChild(card);
       });
       main.appendChild(sec);

@@ -361,3 +361,12 @@ button.btn.tarp-text { display: inline-flex; align-items: center; justify-conten
 
 /* training view (v21): one line above the sign-off form list */
 .tnote { margin: 12px 4px 0; color: var(--muted); font-size: 0.9rem; }
+/* v22: signed copies under each training form */
+.signed { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
+.signed .shead { font-weight: 700; font-size: 0.9rem; color: var(--muted); }
+.signed .srow { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 6px 0; }
+.signed .srow + .srow { border-top: 1px solid var(--line); }
+.signed .who { min-width: 0; }
+.signed .screw { font-weight: 700; overflow-wrap: anywhere; }
+.signed small { display: block; color: var(--muted); font-size: 0.85rem; overflow-wrap: anywhere; }
+.signed a.btn.scopy { flex: 0 0 auto; background: var(--surface); color: var(--accent); border: 2px solid var(--accent); min-height: 44px; padding: 0 12px; font-size: 0.95rem; white-space: nowrap; }
