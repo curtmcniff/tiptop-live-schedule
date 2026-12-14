@@ -1565,8 +1565,8 @@
 
     // ---------- Confirm All (v23, Curt 2026-12-14) ----------
     // One button above the trucks: every truck with a setup that is not confirmed yet (or changed since) is logged
-    // exactly as its own Confirm button would log it. A truck whose 3rd heavy has no reason is left out and its
-    // Change tarps opens; the line under the button names it until it is confirmed.
+    // exactly as its own Confirm button would log it. A 3rd heavy needs no reason (v24, Curt 2026-12-14: "Reasons are
+    // not essential. Do not hold back."); only a truck the log refuses is left out, named on the line under the button.
     var allHost = el('div', 'tall'), allSkip = [];
     function paintAll() {
       allHost.textContent = '';
@@ -1593,7 +1593,7 @@
       var left = allSkip.filter(function (s) { return pend.some(function (k) { return k.truck === s.truck; }); });
       if (left.length) {
         allHost.appendChild(el('div', 't-warn', left.map(function (s) {
-          return 'Truck ' + s.truck + ' not confirmed: ' + (s.why === 'reason' ? 'a 3rd heavy needs a reason (Change tarps).' : 'could not log it.');
+          return 'Truck ' + s.truck + ' not confirmed: could not log it.';
         }).join(' ')));
       }
     }
@@ -1719,9 +1719,9 @@
       det.appendChild(grid);
       det.appendChild(el('div', 't-tot', 'Trailer total: ' + tot.H + ' heavy, ' + tot.L + ' light (carries ' + carried.H + ' heavy, ' + carried.L + ' light)'));
       var third = tot.H > inv.H;
-      if (third) det.appendChild(el('div', 't-warn', 'A 3rd heavy is your call. Say why below.'));
+      if (third) det.appendChild(el('div', 't-warn', 'A 3rd heavy is your call.'));
       var rl = el('label', 't-reason');
-      rl.appendChild(document.createTextNode(third ? 'Reason (needed for a 3rd heavy)' : 'Reason (optional)'));
+      rl.appendChild(document.createTextNode('Reason (optional)'));
       var ri = el('input');
       ri.type = 'text'; ri.maxLength = TarpingLog.REASON_MAX; ri.value = d.reason || ''; ri.setAttribute('data-reason', '1');
       ri.setAttribute('autocomplete', 'off');
@@ -1740,7 +1740,6 @@
       cb.type = 'button';
       cb.disabled = same;
       cb.addEventListener('click', function () {
-        if (needReason()) { msg = 'A 3rd heavy needs a reason.'; tarp.open[key] = true; paint(); return; }
         ensureSender(function () { logIt(); paint(); onChange(); tarpBarRefresh(); });
       });
       card.appendChild(cb);
@@ -1750,7 +1749,6 @@
       var d = draftFor(t), fin = TarpingLog.formatLayout(d.pos), use2 = topUse(t, d), cf = d.conf;
       return { cf: cf, same: !!cf && cf.fin === fin && cf.top === use2 && cf.reason === (d.reason || '').trim().slice(0, TarpingLog.REASON_MAX) };
     }
-    function needReason() { var d = draftFor(t); return totals(d.pos).H > inv.H && !(d.reason || '').trim(); }
     // writes one decision-log entry for this truck (the sender is already known)
     function logIt() {
       var d = draftFor(t), tr = t.topRow, ti2 = topInfo(t), use3 = topUse(t, d);
@@ -1770,13 +1768,12 @@
         return true;
       } catch (err) { msg = 'Could not log this decision: ' + err.message; return false; }
     }
-    // used by Confirm All (v23): the same checks and the same log entry as this card's Confirm
+    // used by Confirm All (v23): the same log entry as this card's Confirm
     card.tarpCtl = {
       truck: t.truck,
       has: function () { return !!(t.rec && t.layout); },
       pending: function () { return !!(t.rec && t.layout) && !confState().same; },
       confirm: function () {
-        if (needReason()) { msg = 'A 3rd heavy needs a reason.'; tarp.open[key] = true; paint(); return 'reason'; }
         var ok = logIt();
         paint();
         return ok ? 'ok' : 'error';
