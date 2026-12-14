@@ -1516,6 +1516,7 @@
 
     function paintText() {
       paintHead();
+      paintAll();
       textHost.textContent = '';
       var list = trucks.filter(function (t) { return t.rec && t.layout; }).map(function (t) { return { t: t, d: draftFor(t) }; });
       paintPlant(list);
@@ -1562,12 +1563,49 @@
       });
     }
 
+    // ---------- Confirm All (v23, Curt 2026-12-14) ----------
+    // One button above the trucks: every truck with a setup that is not confirmed yet (or changed since) is logged
+    // exactly as its own Confirm button would log it. A truck whose 3rd heavy has no reason is left out and its
+    // Change tarps opens; the line under the button names it until it is confirmed.
+    var allHost = el('div', 'tall'), allSkip = [];
+    function paintAll() {
+      allHost.textContent = '';
+      var ctl = cards.map(function (c) { return c.tarpCtl; }).filter(Boolean);
+      var has = ctl.filter(function (k) { return k.has(); }), pend = has.filter(function (k) { return k.pending(); });
+      var b = el('button', 'tconf tconf-all', !has.length ? 'No setup to confirm' : !pend.length ? 'All confirmed'
+        : 'Confirm All (' + pend.length + (pend.length === 1 ? ' truck)' : ' trucks)'));
+      b.type = 'button';
+      b.disabled = !pend.length;
+      b.addEventListener('click', function () {
+        ensureSender(function () {
+          allSkip = [];
+          cards.forEach(function (c) {
+            var k = c.tarpCtl;
+            if (!k || !k.pending()) return;
+            var r = k.confirm();
+            if (r !== 'ok') allSkip.push({ truck: k.truck, why: r });
+          });
+          paintText(); tarpBarRefresh();
+        });
+      });
+      allHost.appendChild(b);
+      // only the trucks still not confirmed
+      var left = allSkip.filter(function (s) { return pend.some(function (k) { return k.truck === s.truck; }); });
+      if (left.length) {
+        allHost.appendChild(el('div', 't-warn', left.map(function (s) {
+          return 'Truck ' + s.truck + ' not confirmed: ' + (s.why === 'reason' ? 'a 3rd heavy needs a reason (Change tarps).' : 'could not log it.');
+        }).join(' ')));
+      }
+    }
+
     trucks.forEach(function (t) { cards.push(buildTruck(po, t, paintText)); });
-    cards.forEach(function (c) { inner.appendChild(c); });
+    // order (Curt 2026-12-14): Confirm All, Crew boss, Plant, then Truck 1, 2 ...
+    inner.appendChild(allHost);
     inner.appendChild(el('div', 'sec-title', 'Crew boss'));
     inner.appendChild(textHost);
     inner.appendChild(el('div', 'sec-title', 'Plant'));
     inner.appendChild(plantHost);
+    cards.forEach(function (c) { inner.appendChild(c); });
     paintText();
     return sec;
   }
@@ -1694,8 +1732,7 @@
       if (msg) card.appendChild(el('div', 't-warn', msg));
 
       // confirm
-      var use2 = topUse(t, d), cf = d.conf;
-      var same = !!cf && cf.fin === fin && cf.top === use2 && cf.reason === (d.reason || '').trim().slice(0, TarpingLog.REASON_MAX);
+      var cs = confState(), cf = cs.cf, same = cs.same;
       var st = el('div', 't-state');
       if (cf) st.appendChild(el('span', 't-ok', '✓ Logged ' + cf.at + ' · ' + (cf.fin === '-' ? 'no tarps' : cf.fin) + (same ? '' : ' (changed since)')));
       card.appendChild(st);
@@ -1703,29 +1740,48 @@
       cb.type = 'button';
       cb.disabled = same;
       cb.addEventListener('click', function () {
-        var need = totals(d.pos).H > inv.H && !(d.reason || '').trim();
-        if (need) { msg = 'A 3rd heavy needs a reason.'; tarp.open[key] = true; paint(); return; }
-        ensureSender(function () {
-          var tr = t.topRow, ti2 = topInfo(t), use3 = topUse(t, d);
-          try {
-            var e = tlog().addEntry({
-              po: t.po, kill: t.kill, 'catch': t.catch, truck: t.truck, rec: t.layout, fin: TarpingLog.formatLayout(d.pos), reason: d.reason,
-              topRec: ti2 && ti2.has ? 'Y' : 'N', topFin: use3 ? 'Y' : 'N',
-              perCoop: tr ? (use3 ? tr.required : tr.planned) : '',
-              coldF: t.coldF, loc: t.coldAt ? t.coldAt.point : '', hour: t.coldAt ? String(t.coldAt.hour).slice(11, 16) : '',
-              rain: t.rain ? 'Y' : 'N', fc: t.kind === 'Final' ? 'F' : 'P', crewSent: d.crewSent || '',
-              fsWas: t.fsWas ? (t.fsWas.heavy || 0) + 'H' + (t.fsWas.light || 0) + 'L' : '-',
-              dataAt: String(state.data.builtAt || '').slice(0, 16)
-            }, new Date());
-            d.conf = { id: e.id, at: nowHm(), fin: e.f.fin, top: use3, reason: e.f.reason };
-            msg = '';
-            saveDrafts();
-          } catch (err) { msg = 'Could not log this decision: ' + err.message; }
-          paint(); onChange(); tarpBarRefresh();
-        });
+        if (needReason()) { msg = 'A 3rd heavy needs a reason.'; tarp.open[key] = true; paint(); return; }
+        ensureSender(function () { logIt(); paint(); onChange(); tarpBarRefresh(); });
       });
       card.appendChild(cb);
     }
+    // the logged decision against the setup on screen; same = nothing new to confirm
+    function confState() {
+      var d = draftFor(t), fin = TarpingLog.formatLayout(d.pos), use2 = topUse(t, d), cf = d.conf;
+      return { cf: cf, same: !!cf && cf.fin === fin && cf.top === use2 && cf.reason === (d.reason || '').trim().slice(0, TarpingLog.REASON_MAX) };
+    }
+    function needReason() { var d = draftFor(t); return totals(d.pos).H > inv.H && !(d.reason || '').trim(); }
+    // writes one decision-log entry for this truck (the sender is already known)
+    function logIt() {
+      var d = draftFor(t), tr = t.topRow, ti2 = topInfo(t), use3 = topUse(t, d);
+      try {
+        var e = tlog().addEntry({
+          po: t.po, kill: t.kill, 'catch': t.catch, truck: t.truck, rec: t.layout, fin: TarpingLog.formatLayout(d.pos), reason: d.reason,
+          topRec: ti2 && ti2.has ? 'Y' : 'N', topFin: use3 ? 'Y' : 'N',
+          perCoop: tr ? (use3 ? tr.required : tr.planned) : '',
+          coldF: t.coldF, loc: t.coldAt ? t.coldAt.point : '', hour: t.coldAt ? String(t.coldAt.hour).slice(11, 16) : '',
+          rain: t.rain ? 'Y' : 'N', fc: t.kind === 'Final' ? 'F' : 'P', crewSent: d.crewSent || '',
+          fsWas: t.fsWas ? (t.fsWas.heavy || 0) + 'H' + (t.fsWas.light || 0) + 'L' : '-',
+          dataAt: String(state.data.builtAt || '').slice(0, 16)
+        }, new Date());
+        d.conf = { id: e.id, at: nowHm(), fin: e.f.fin, top: use3, reason: e.f.reason };
+        msg = '';
+        saveDrafts();
+        return true;
+      } catch (err) { msg = 'Could not log this decision: ' + err.message; return false; }
+    }
+    // used by Confirm All (v23): the same checks and the same log entry as this card's Confirm
+    card.tarpCtl = {
+      truck: t.truck,
+      has: function () { return !!(t.rec && t.layout); },
+      pending: function () { return !!(t.rec && t.layout) && !confState().same; },
+      confirm: function () {
+        if (needReason()) { msg = 'A 3rd heavy needs a reason.'; tarp.open[key] = true; paint(); return 'reason'; }
+        var ok = logIt();
+        paint();
+        return ok ? 'ok' : 'error';
+      }
+    };
     paint();
     return card;
   }
