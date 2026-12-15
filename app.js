@@ -541,8 +541,12 @@
   }
 
   // ---------- training: the sign-off pages published under training/ (Pages_Publish) ----------
-  // Each opens in its own browser tab (target _blank), so the app stays where it was; a form keeps
-  // its signers on the phone until its PDF is made. Add a page here when one is published.
+  // v25 (Curt 2026-12-15, "make offline"): a form opens INSIDE the app, full screen in a frame with a Back bar,
+  // so it is served by this app's service worker, which keeps all six saved (sw.js TRAINING_PAGES) and opens
+  // them with no signal. (Until v24 each opened in its own browser tab; on an iPhone that is Safari, which
+  // cannot use the app's saved copies.) "Open in browser" on the bar is the old way, for a phone where sharing
+  // the PDF from inside the app does not work. A form keeps its signers on the phone until its PDF is made.
+  // Add a page here AND to TRAINING_PAGES in sw.js when one is published.
   // v22 (Curt 2026-12-11): under each form, the signed copies filed in OneDrive (data.training.signed, built by
   // tools\training_signed.js; "k" here = its form key). Only crew, date, trainer and the number of signers are in
   // the data; "Open copy" opens the PDF in OneDrive, which asks for a Tip Top Microsoft sign-in.
@@ -594,8 +598,56 @@
     });
     card.appendChild(box);
   }
+  // full-screen viewer for one form; the phone's Back gesture / button closes it too
+  var formView = null;
+  function closeForm(fromHistory) {
+    if (!formView) return;
+    var v = formView; formView = null;
+    v.parentNode.removeChild(v);
+    document.body.classList.remove('form-open');
+    if (!fromHistory && history.state && history.state.form) history.back();
+  }
+  window.addEventListener('popstate', function () { if (formView) closeForm(true); });
+  function openForm(f) {
+    closeForm();
+    var v = el('div', 'formview');
+    v.setAttribute('role', 'dialog');
+    v.setAttribute('aria-label', f.t);
+    var bar = el('div', 'fv-bar');
+    var back = el('button', 'fv-back', '\u2039 Training');
+    back.type = 'button';
+    back.setAttribute('aria-label', 'Close the form and go back to Training');
+    back.onclick = function () { closeForm(); };
+    bar.appendChild(back);
+    bar.appendChild(el('div', 'fv-title', f.t));
+    var ext = document.createElement('a');
+    ext.className = 'fv-ext'; ext.href = f.href; ext.target = '_blank'; ext.rel = 'noopener';
+    ext.textContent = 'Open in browser';
+    bar.appendChild(ext);
+    v.appendChild(bar);
+    var fr = document.createElement('iframe');
+    fr.className = 'fv-frame';
+    fr.title = f.t;
+    fr.setAttribute('allow', 'web-share; clipboard-write');
+    fr.src = f.href;
+    v.appendChild(fr);
+    document.body.appendChild(v);
+    document.body.classList.add('form-open');
+    formView = v;
+    try { history.pushState({ form: f.k }, ''); } catch (e) { /* closing still works with the Back bar */ }
+  }
+  // whether a form is saved on this phone (the service worker's training cache)
+  function savedNote(f, card) {
+    if (!('caches' in window)) return;
+    var n = el('div', 'fsaved', '');
+    card.appendChild(n);
+    caches.open('training-live').then(function (c) { return c.match(f.href, { ignoreSearch: true }); }).then(function (hit) {
+      n.textContent = hit ? '\u2713 Saved on this phone \u2013 opens with no signal' : 'Not saved on this phone yet \u2013 open it once with a signal';
+      n.classList.toggle('no', !hit);
+    }).catch(function () { n.parentNode && n.parentNode.removeChild(n); });
+  }
   function renderTraining(main) {
-    main.appendChild(el('div', 'tnote', 'Sign-off forms in English and Spanish. Each opens in its own tab; signatures stay on this phone until the PDF is made.'));
+    main.appendChild(el('div', 'tnote', 'Sign-off forms in English and Spanish. A form opens here in the app and works with no signal once it is saved on this phone; signatures stay on this phone until the PDF is made.'));
     var tr = state.data && state.data.training;
     main.appendChild(el('div', 'tnote', tr && tr.signed
       ? 'Signed copies are listed under each form. "Open copy" opens the PDF in OneDrive and needs a Tip Top Microsoft sign-in and a signal.'
@@ -613,10 +665,10 @@
         card.appendChild(el('div', 'sub', f.who));
         var b = el('div', 'dbtns');
         var a = linkBtn('Open form', f.href, 'pos', 'Open the ' + f.t + ' sign-off form');
-        a.target = '_blank';
-        a.rel = 'noopener';
+        a.onclick = function (ev) { ev.preventDefault(); openForm(f); };
         b.appendChild(a);
         card.appendChild(b);
+        savedNote(f, card);
         signedRows(f.k, card);
         sec.appendChild(card);
       });
@@ -2056,7 +2108,8 @@
     navigator.serviceWorker.addEventListener('controllerchange', function () {
       if (!hadSw) return;
       var a = document.activeElement, typing = !!(a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName));
-      if (tarp.panel || typing) swPending = true; else swReload();
+      // v25: not while a training form is open either (the reload would close it mid-signature)
+      if (tarp.panel || typing || formView) swPending = true; else swReload();
     });
     document.addEventListener('visibilitychange', function () {
       if (document.visibilityState === 'hidden' && swPending) swReload();
@@ -2064,6 +2117,10 @@
     });
     window.addEventListener('load', function () {
       navigator.serviceWorker.register('./sw.js').then(function (r) { swReg = r; }).catch(function () {});
+      // v25: refresh the saved training forms (sw.js cacheTraining) once per app start
+      navigator.serviceWorker.ready.then(function (r) {
+        if (r.active && navigator.onLine !== false) r.active.postMessage({ type: 'training-refresh' });
+      }).catch(function () {});
     });
   }
 

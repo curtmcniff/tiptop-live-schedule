@@ -361,6 +361,16 @@ button.btn.tarp-text { display: inline-flex; align-items: center; justify-conten
 
 /* training view (v21): one line above the sign-off form list */
 .tnote { margin: 12px 4px 0; color: var(--muted); font-size: 0.9rem; }
+/* v25: a training form open inside the app (full screen, Back bar on top) */
+body.form-open { overflow: hidden; }
+.formview { position: fixed; inset: 0; z-index: 1000; display: flex; flex-direction: column; background: #fff; }
+.fv-bar { display: flex; align-items: center; gap: 8px; padding: calc(env(safe-area-inset-top, 0px) + 6px) 8px 6px; background: var(--hdr); color: var(--hdr-text); }
+.fv-back { flex: 0 0 auto; min-height: 44px; padding: 0 12px; border: 2px solid #fff; border-radius: 10px; background: transparent; color: #fff; font-weight: 700; font-size: 1rem; }
+.fv-title { flex: 1 1 auto; min-width: 0; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fv-ext { flex: 0 0 auto; color: #fff; font-size: 0.85rem; text-decoration: underline; padding: 8px 4px; }
+.fv-frame { flex: 1 1 auto; width: 100%; border: 0; background: #fff; }
+.fsaved { margin-top: 6px; font-size: 0.85rem; color: var(--muted); }
+.fsaved.no { color: var(--warn-text); background: var(--warn-bg); border-left: 4px solid var(--warn-line); padding: 4px 8px; border-radius: 6px; }
 /* v22: signed copies under each training form */
 .signed { margin-top: 10px; border-top: 1px dashed var(--line); padding-top: 8px; }
 .signed .shead { font-weight: 700; font-size: 0.9rem; color: var(--muted); }
