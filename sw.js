@@ -4,7 +4,7 @@
 // served from the phone's saved copy. Without a version in their URL a new page could run with the
 // previous version's script (2026-11-23: the new filter dropdowns came up empty on an iPhone).
 // With it, a new page asks for app.js?v5, finds nothing saved under that name and fetches it.
-const VERSION = 'v25';
+const VERSION = 'v26';
 const SHELL_CACHE = 'shell-' + VERSION;
 const DATA_CACHE = 'data-live'; // separate from shell so shell bumps never wipe the saved schedule
 // v25 (Curt 2026-12-15: training forms must work in the offline app): the six sign-off pages under training/.
@@ -14,7 +14,8 @@ const DATA_CACHE = 'data-live'; // separate from shell so shell bumps never wipe
 const TRAINING_CACHE = 'training-live';
 const TRAINING_PAGES = [
   'training/hpai-catching-signoff.html', 'training/hpai-hauling-signoff.html', 'training/hpai-policy-signoff.html',
-  'training/welfare-signoff.html', 'training/euthanasia-signoff.html', 'training/stray-signoff.html'
+  'training/welfare-signoff.html', 'training/euthanasia-signoff.html', 'training/stray-signoff.html',
+  'training/coop-signoff.html'
 ];
 const SHELL = [
   './', 'index.html', 'app.js?' + VERSION, 'tarping_log.js?' + VERSION, 'tarp_engine.js?' + VERSION, 'style.css?' + VERSION, 'manifest.webmanifest',

@@ -542,7 +542,7 @@
 
   // ---------- training: the sign-off pages published under training/ (Pages_Publish) ----------
   // v25 (Curt 2026-12-15, "make offline"): a form opens INSIDE the app, full screen in a frame with a Back bar,
-  // so it is served by this app's service worker, which keeps all six saved (sw.js TRAINING_PAGES) and opens
+  // so it is served by this app's service worker, which keeps all seven saved (sw.js TRAINING_PAGES) and opens
   // them with no signal. (Until v24 each opened in its own browser tab; on an iPhone that is Safari, which
   // cannot use the app's saved copies.) "Open in browser" on the bar is the old way, for a phone where sharing
   // the PDF from inside the app does not work. A form keeps its signers on the phone until its PDF is made.
@@ -559,7 +559,8 @@
     { group: 'Catcher training', items: [
       { k: 'welfare', t: 'Poultry Welfare Policy', es: 'Política de Bienestar Avícola', who: 'Catching crews and crew bosses', href: 'training/welfare-signoff.html' },
       { k: 'euthanasia', t: 'Proper Euthanasia Technique', es: 'Técnica Correcta de Eutanasia', who: 'Catching crews and crew bosses', href: 'training/euthanasia-signoff.html' },
-      { k: 'stray', t: 'Stray Birds and Vehicle Safety', es: 'Aves Sueltas y Seguridad con Vehículos', who: 'Catching crews and crew bosses', href: 'training/stray-signoff.html' }
+      { k: 'stray', t: 'Stray Birds and Vehicle Safety', es: 'Aves Sueltas y Seguridad con Vehículos', who: 'Catching crews and crew bosses', href: 'training/stray-signoff.html' },
+      { k: 'coop', t: 'Handling and Placing Birds in Plastic Coops', es: 'Manejo y Colocación de Aves en Jaulas de Plástico', who: 'Catching crews and crew bosses', href: 'training/coop-signoff.html' }
     ] }
   ];
   function usDate(s) {
